@@ -1,0 +1,1 @@
+Set-Content -Path "scripts\requirements.txt" -Value "playwright>=1.40.0"
