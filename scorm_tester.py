@@ -4,11 +4,24 @@ SCORM-Tracker-QAOps: Automated SCORM 1.2 Telemetry & Headless Auditor
 Author: Sunil Kumar Iyer (github.com/linuxsunil)
 License: MIT
 
+Quick Start — run from the repo root:
+  python scripts/scorm_tester.py --course samples/sample_course --mode all        # recommended
+  python scripts/scorm_tester.py --course samples/sample_course --mode pass
+  python scripts/scorm_tester.py --course samples/sample_course --mode fail
+  python scripts/scorm_tester.py --course samples/sample_course --mode threshold
+  python scripts/scorm_tester.py --course samples/sample_course --mode both
+  python scripts/scorm_tester.py --course samples/sample_course --mode crawl
+
+  Replace samples/sample_course with the path to your own unzipped SCORM folder.
+  Add --headed to watch the browser interact live.
+
 Modes:
-  --mode pass   Navigate + click correct quiz answers → expects lesson_status=passed
-  --mode fail   Navigate + click wrong quiz answers   → expects lesson_status=failed
-  --mode both   Run pass AND fail sequentially, write two reports + a diff summary
-  --mode crawl  Original dumb click-through (no quiz interaction) — legacy default
+  --mode pass       Navigate + click correct quiz answers → expects lesson_status=passed
+  --mode fail       Navigate + click wrong quiz answers   → expects lesson_status=failed
+  --mode threshold  Click 3/5 correct (exactly 60%) → asserts boundary pass at score=60
+  --mode both       Run pass + fail sequentially, write two reports + a diff summary
+  --mode all        Run pass + fail + threshold, write four reports + combined summary
+  --mode crawl      Original dumb click-through (no quiz interaction) — legacy default
 """
 
 import os
@@ -31,6 +44,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def start_local_server(directory, port=8765):
     handler = lambda *args, **kwargs: QuietHandler(*args, directory=directory, **kwargs)
+    socketserver.TCPServer.allow_reuse_address = True
     httpd = socketserver.TCPServer(("", port), handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
@@ -92,27 +106,61 @@ window.API = {
 # ─────────────────────────────────────────────────────────────
 QUIZ_ANSWERS = {
     "pass": {
-        # slide 3 — Q1: correct = C "4096 characters"
-        3: "4096 characters",
+        # slide 3 — Q1: correct = C "4,096 characters"
+        3: "4,096 characters",
         # slide 4 — Q2: correct = B "LMSCommit"
         4: "LMSCommit",
         # slide 5 — Q3: correct = B "scormdriver.js"
         5: "scormdriver.js",
     },
     "fail": {
-        # slide 3 — Q1: wrong = A "1024 characters"
-        3: "1024 characters",
+        # slide 3 — Q1: wrong = A "1,024 characters"
+        3: "1,024 characters",
         # slide 4 — Q2: wrong = A "LMSGetValue"
         4: "LMSGetValue",
         # slide 5 — Q3: wrong = A "wider viewport"
         5: "wider viewport",
-    }
+    },
+    # threshold: correct MCQs only (3/5 interactions = 60%) — exact pass boundary
+    "threshold": {
+        3: "4,096 characters",
+        4: "LMSCommit",
+        5: "scormdriver.js",
+    },
 }
 
-# MCQ slides — only these get automated option-click + Submit interaction.
-# Slides 6 (Dropdown), 7 (Rank), 8 (Hotspot), 9 (T/F) require manual
-# interaction in the browser studio; in headless mode they are navigated past.
+# MCQ slides — automated option-click + Submit interaction.
 QUIZ_SLIDES = {3, 4, 5}
+
+# Non-MCQ interaction slides — each has its own handler in run_single_audit.
+# Slide 6: Dropdown Match  (4 <select> elements + Submit)
+# Slide 7: Drag-to-Rank    (not automated — drag API not reliable headless)
+# Slide 8: Hotspot         (click correct cell + Submit)
+# Slide 9: True/False      (click 4 buttons + Submit)
+NON_MCQ_SLIDES = {6, 8, 9}
+
+# Correct answers for Dropdown Match (slide 6): match-0→B, match-1→C, match-2→D, match-3→A
+MATCH_ANSWERS = {
+    "pass":      ["B","C","D","A"],   # all correct
+    "fail":      ["A","A","A","B"],   # all wrong
+    "threshold": ["A","A","A","B"],   # wrong — keep score at 3/5
+}
+
+# Correct answer for Hotspot (slide 8): cell index 1 (#hs-1)
+HOTSPOT_ANSWER = {
+    "pass":      "hs-1",   # correct
+    "fail":      "hs-0",   # wrong
+    "threshold": "hs-0",   # wrong — keep score at 3/5
+}
+
+# Correct answers for T/F (slide 9): TF_CORRECT = ["true","false","true","false"]
+# Button IDs: tf-t{n} = True button for question n, tf-f{n} = False button
+TF_ANSWERS = {
+    # Q0=True, Q1=False, Q2=True, Q3=False
+    "pass":      ["tf-t0", "tf-f1", "tf-t2", "tf-f3"],   # all correct
+    "fail":      ["tf-f0", "tf-t1", "tf-f2", "tf-t3"],   # all wrong
+    "threshold": ["tf-f0", "tf-t1", "tf-f2", "tf-t3"],   # all wrong — keep score at 3/5
+}
 
 # Next button selectors — ordered by specificity
 NEXT_SELECTORS = [
@@ -132,7 +180,7 @@ NEXT_SELECTORS = [
 def run_single_audit(page, target_url, quiz_mode, max_slides, label):
     """
     Navigate through the course in one Playwright page session.
-    quiz_mode: "pass" | "fail" | "crawl"
+    quiz_mode: "pass" | "fail" | "threshold" | "crawl"
     """
     network_failures = []
     console_errors = []
@@ -156,20 +204,36 @@ def run_single_audit(page, target_url, quiz_mode, max_slides, label):
     print(f"  ▶ [{label}] Simulating learner ({quiz_mode} path)...")
 
     for _ in range(max_slides):
-        # ── Quiz interaction ──────────────────────────────────
-        if quiz_mode in ("pass", "fail") and current_slide in QUIZ_SLIDES:
+        # ── MCQ interaction (slides 3–5) ──────────────────────
+        if quiz_mode in ("pass", "fail", "threshold") and current_slide in QUIZ_SLIDES:
             answer_text = QUIZ_ANSWERS[quiz_mode][current_slide]
             try:
-                # Wait for option divs to be present in the DOM before attempting
-                # interaction — guards against timing race on first quiz slide (slide 3)
-                # where the bot may arrive before the slide has fully rendered.
-                page.wait_for_selector(".option", timeout=3000)
+                # Extra settle time on first MCQ slide — renderSlide() must
+                # finish toggling .active before the option onclick handlers fire.
+                if current_slide == min(QUIZ_SLIDES):
+                    page.wait_for_timeout(800)
 
-                # Click the matching option div
-                option = page.locator(f".option:has-text('{answer_text}')").first
-                if option.is_visible(timeout=2000):
-                    option.click(timeout=2000)
-                    print(f"    ✎ Q{current_slide - 2}: clicked option containing '{answer_text}'")
+                # Wait for the option divs in the active panel to be visible.
+                # display:none on inactive panels means we must scope to .active.
+                page.wait_for_selector(".slide-panel.active .option", state="visible", timeout=4000)
+
+                # Use JS .click() directly rather than Playwright pointer simulation.
+                # Playwright's click dispatches pointer/mouse events which can race
+                # with inline onclick handler registration on the first MCQ slide.
+                # The browser's native element.click() runs the onclick synchronously,
+                # guaranteeing selectOption() fires and gradeMCQ() records the answer.
+                clicked = page.evaluate(f"""() => {{
+                    const opts = document.querySelectorAll('.slide-panel.active .option');
+                    for (const o of opts) {{
+                        if (o.textContent.includes('{answer_text}')) {{
+                            o.click();
+                            return true;
+                        }}
+                    }}
+                    return false;
+                }}""")
+                if clicked:
+                    print(f"    ✎ Q{current_slide - 2}: clicked option containing '{answer_text}' ✓")
                     page.wait_for_timeout(400)
 
                     # Click Submit
@@ -178,8 +242,15 @@ def run_single_audit(page, target_url, quiz_mode, max_slides, label):
                         submit.click(timeout=2000)
                         print(f"    ✔ Q{current_slide - 2}: submitted")
                         page.wait_for_timeout(600)
+                else:
+                    # Dump option texts to diagnose mismatch
+                    opts_text = page.evaluate("""() => {
+                        const opts = document.querySelectorAll('.slide-panel.active .option');
+                        return Array.from(opts).map(o => o.textContent.trim());
+                    }""")
+                    print(f"    ⚠️  Q{current_slide - 2}: option '{answer_text}' not found. Visible options: {opts_text}")
             except Exception as e:
-                print(f"    ⚠️  Could not interact with quiz on slide {current_slide}: {e}")
+                print(f"    ⚠️  Could not interact with MCQ on slide {current_slide}: {e}")
 
             # Debug: read back suspend_data to confirm click landed
             try:
@@ -190,6 +261,57 @@ def run_single_audit(page, target_url, quiz_mode, max_slides, label):
                     print(f"    🔍 MCQ state after slide {current_slide}: {sd.get('mcq', {})}")
             except Exception:
                 pass
+
+        # ── Non-MCQ interaction (slides 6, 8, 9) ─────────────
+        elif quiz_mode in ("pass", "fail", "threshold") and current_slide in NON_MCQ_SLIDES:
+            try:
+                if current_slide == 6:
+                    # Dropdown Match: set all 4 <select> elements then Submit
+                    page.wait_for_selector(".slide-panel.active select", state="visible", timeout=3000)
+                    vals = MATCH_ANSWERS[quiz_mode]
+                    for i, val in enumerate(vals):
+                        sel = page.locator(f"#match-{i}")
+                        if sel.is_visible(timeout=1000):
+                            sel.select_option(val)
+                            page.wait_for_timeout(100)
+                    print(f"    ✎ Slide 6 (Match): set dropdowns to {vals}")
+                    submit = page.locator("#submit-btn")
+                    if submit.is_visible(timeout=2000):
+                        submit.click(timeout=2000)
+                        print(f"    ✔ Slide 6 (Match): submitted")
+                        page.wait_for_timeout(600)
+
+                elif current_slide == 8:
+                    # Hotspot: click correct cell then Submit
+                    cell_id = HOTSPOT_ANSWER[quiz_mode]
+                    page.wait_for_selector(f"#{cell_id}", state="visible", timeout=3000)
+                    page.locator(f"#{cell_id}").click(timeout=2000)
+                    print(f"    ✎ Slide 8 (Hotspot): clicked #{cell_id}")
+                    page.wait_for_timeout(300)
+                    submit = page.locator("#submit-btn")
+                    if submit.is_visible(timeout=2000):
+                        submit.click(timeout=2000)
+                        print(f"    ✔ Slide 8 (Hotspot): submitted")
+                        page.wait_for_timeout(600)
+
+                elif current_slide == 9:
+                    # True/False: click the correct button for each question
+                    page.wait_for_selector(".tf-btn", state="visible", timeout=3000)
+                    btn_ids = TF_ANSWERS[quiz_mode]
+                    for btn_id in btn_ids:
+                        btn = page.locator(f"#{btn_id}")
+                        if btn.is_visible(timeout=1000):
+                            btn.click(timeout=2000)
+                            page.wait_for_timeout(100)
+                    print(f"    ✎ Slide 9 (T/F): clicked {btn_ids}")
+                    submit = page.locator("#submit-btn")
+                    if submit.is_visible(timeout=2000):
+                        submit.click(timeout=2000)
+                        print(f"    ✔ Slide 9 (T/F): submitted")
+                        page.wait_for_timeout(600)
+
+            except Exception as e:
+                print(f"    ⚠️  Could not interact with slide {current_slide}: {e}")
 
         # ── Navigate to next slide ────────────────────────────
         clicked = False
@@ -246,7 +368,19 @@ def build_report(course_dir, entry_file, quiz_mode, store_data, call_logs,
         w = (f"ASSERTION FAILED: expected lesson_status='{expected_status}' "
              f"but got '{lesson_status}'.")
         warnings.append(w)
-    elif lesson_status not in ("passed", "completed", "failed"):
+
+    # Threshold score assertion — expect exactly 60
+    if quiz_mode == "threshold":
+        try:
+            score_val = int(float(raw_score))
+            if score_val != 60:
+                w = f"ASSERTION FAILED: threshold mode expected score=60 but got {score_val}."
+                warnings.append(w)
+        except (ValueError, TypeError):
+            w = f"ASSERTION FAILED: threshold mode could not parse score '{raw_score}'."
+            warnings.append(w)
+
+    if lesson_status not in ("passed", "completed", "failed"):
         w = f"WARNING: Final lesson_status is '{lesson_status}' — unexpected terminal state."
         warnings.append(w)
 
@@ -280,8 +414,8 @@ def build_report(course_dir, entry_file, quiz_mode, store_data, call_logs,
             "total_calls": len(call_logs),
             "warnings_count": len(warnings),
             "assertion": (
-                "PASS" if (expected_status and lesson_status == expected_status)
-                else ("N/A" if not expected_status else "FAIL")
+                "N/A" if not expected_status
+                else ("FAIL" if any("ASSERTION FAILED" in w for w in warnings) else "PASS")
             )
         },
         "warnings": warnings,
@@ -315,6 +449,22 @@ def run_scorm_audit(course_dir, quiz_mode="both", max_slides=40,
     server = start_local_server(course_dir, port=port)
     target_url = f"http://localhost:{port}/{entry_file}"
 
+    # ── All available commands (shown first so user can copy) ──
+    base_cmd = f"python scripts/scorm_tester.py --course \"{course_dir}\" --output \"{report_out}\""
+    print(f"\n{'='*58}")
+    print(f"  📋 Available Commands — copy & run any one")
+    print(f"  {'─'*54}")
+    for m in ["pass", "fail", "threshold", "all", "both", "crawl"]:
+        print(f"  {base_cmd} --mode {m}")
+    print(f"{'='*58}")
+
+    # ── Command banner — copy-pasteable repro command ────────
+    headed_flag = " --headed" if not headless else ""
+    repro_cmd = (f"python scripts/scorm_tester.py "
+                 f"--course \"{course_dir}\" "
+                 f"--mode {quiz_mode} "
+                 f"--output \"{report_out}\"{headed_flag}")
+
     print(f"\n{'='*58}")
     print(f"  🚀 SCORM-Tracker-QAOps  |  Headless Audit")
     print(f"{'='*58}")
@@ -322,15 +472,21 @@ def run_scorm_audit(course_dir, quiz_mode="both", max_slides=40,
     print(f"  🌐 Entry   : {entry_file}")
     print(f"  🎯 Mode    : {quiz_mode.upper()}")
     print(f"  👁️  Headed  : {not headless}")
+    print(f"  {'─'*54}")
+    print(f"  ▶  {repro_cmd}")
     print(f"{'='*58}")
 
     # Decide which runs to execute
-    if quiz_mode == "both":
+    if quiz_mode == "all":
+        runs = [("pass", "passed"), ("fail", "failed"), ("threshold", "passed")]
+    elif quiz_mode == "both":
         runs = [("pass", "passed"), ("fail", "failed")]
     elif quiz_mode == "pass":
         runs = [("pass", "passed")]
     elif quiz_mode == "fail":
         runs = [("fail", "failed")]
+    elif quiz_mode == "threshold":
+        runs = [("threshold", "passed")]
     else:  # crawl — legacy dumb nav
         runs = [("crawl", None)]
 
@@ -361,7 +517,54 @@ def run_scorm_audit(course_dir, quiz_mode="both", max_slides=40,
     server.shutdown()
 
     # ── Write output ─────────────────────────────────────────
-    if quiz_mode == "both":
+    if quiz_mode == "all":
+        base = os.path.splitext(report_out)[0]
+        pass_path      = f"{base}_pass.json"
+        fail_path      = f"{base}_fail.json"
+        threshold_path = f"{base}_threshold.json"
+        with open(pass_path,      "w", encoding="utf-8") as f: json.dump(reports[0], f, indent=2)
+        with open(fail_path,      "w", encoding="utf-8") as f: json.dump(reports[1], f, indent=2)
+        with open(threshold_path, "w", encoding="utf-8") as f: json.dump(reports[2], f, indent=2)
+
+        p_sum = reports[0]["summary"]
+        f_sum = reports[1]["summary"]
+        t_sum = reports[2]["summary"]
+
+        def _icon(s): return "✅" if s == "PASS" else ("❌" if s == "FAIL" else "➖")
+
+        all_pass = all(r["summary"]["assertion"] == "PASS" for r in reports)
+        overall  = "ALL_ASSERTIONS_PASSED" if all_pass else "ASSERTION_FAILURES_DETECTED"
+
+        summary = {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "mode": "all",
+            "pass_run":      {"assertion": p_sum["assertion"], "status": p_sum["status"], "score": p_sum["score"], "suspend_data_bytes": p_sum["suspend_data_bytes"], "warnings": reports[0]["warnings"]},
+            "fail_run":      {"assertion": f_sum["assertion"], "status": f_sum["status"], "score": f_sum["score"], "suspend_data_bytes": f_sum["suspend_data_bytes"], "warnings": reports[1]["warnings"]},
+            "threshold_run": {"assertion": t_sum["assertion"], "status": t_sum["status"], "score": t_sum["score"], "suspend_data_bytes": t_sum["suspend_data_bytes"], "warnings": reports[2]["warnings"]},
+            "overall_result": overall,
+        }
+        with open(report_out, "w", encoding="utf-8") as f:
+            json.dump(summary, f, indent=2)
+
+        result_icon = "✅" if all_pass else "❌"
+        print(f"\n{'='*58}")
+        print(f"  {'─'*54}")
+        print(f"  {'RUN':<12} {'STATUS':<10} {'SCORE':>6}   {'ASSERTION'}")
+        print(f"  {'─'*54}")
+        for label, rep in [("PASS", reports[0]), ("FAIL", reports[1]), ("THRESHOLD", reports[2])]:
+            s = rep["summary"]
+            icon = _icon(s["assertion"])
+            print(f"  {label:<12} {s['status'].upper():<10} {str(s['score']):>6}   {icon} {s['assertion']}")
+        print(f"  {'─'*54}")
+        print(f"  📄 {pass_path}")
+        print(f"  📄 {fail_path}")
+        print(f"  📄 {threshold_path}")
+        print(f"  📄 {report_out}  (summary)")
+        print(f"  {'─'*54}")
+        print(f"  {result_icon} Overall: {overall}")
+        print(f"{'='*58}\n")
+
+    elif quiz_mode == "both":
         # Write individual reports
         base = os.path.splitext(report_out)[0]
         pass_path = f"{base}_pass.json"
@@ -413,7 +616,23 @@ def run_scorm_audit(course_dir, quiz_mode="both", max_slides=40,
     else:
         with open(report_out, "w", encoding="utf-8") as f:
             json.dump(reports[0], f, indent=2)
-        print(f"\n  ✅ Report saved → {report_out}\n")
+
+        r = reports[0]
+        s = r["summary"]
+        assertion_icon = "✅" if s["assertion"] == "PASS" else ("➖" if s["assertion"] == "N/A" else "❌")
+        print(f"\n{'='*58}")
+        print(f"  📄 Report → {report_out}")
+        print(f"  {'─'*54}")
+        print(f"  Mode              : {r['mode'].upper()}")
+        print(f"  Lesson status     : {s['status'].upper()}")
+        print(f"  Raw score         : {s['score']}")
+        print(f"  Suspend data      : {s['suspend_data_bytes']} / 4096 bytes")
+        print(f"  Total SCORM calls : {s['total_calls']}")
+        print(f"  Assertion         : {assertion_icon} {s['assertion']}")
+        if r["warnings"]:
+            for w in r["warnings"]:
+                print(f"  ⚠️   {w}")
+        print(f"{'='*58}\n")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -427,12 +646,14 @@ if __name__ == "__main__":
     parser.add_argument("--course", "-c", required=True,
         help="Path to unzipped Storyline/Rise SCORM output folder")
     parser.add_argument("--mode", "-m", default="both",
-        choices=["pass", "fail", "both", "crawl"],
+        choices=["pass", "fail", "both", "threshold", "all", "crawl"],
         help=(
-            "pass  — click correct answers, assert lesson_status=passed\n"
-            "fail  — click wrong answers,   assert lesson_status=failed\n"
-            "both  — run pass then fail, write 3 output files  [default]\n"
-            "crawl — legacy dumb click-through, no quiz interaction"
+            "pass      — click correct answers, assert lesson_status=passed\n"
+            "fail      — click wrong answers,   assert lesson_status=failed\n"
+            "both      — run pass + fail, write 3 output files  [default]\n"
+            "threshold — 3/5 correct (exactly 60%), assert boundary pass\n"
+            "all       — run pass + fail + threshold, combined summary\n"
+            "crawl     — legacy dumb click-through, no quiz interaction"
         ))
     parser.add_argument("--max-slides", "-s", type=int, default=40,
         help="Maximum slides to traverse per run (default: 40)")

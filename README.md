@@ -60,6 +60,10 @@ flowchart TD
 
 ## 🚀 Quick Start
 
+> **Two ways to use this tool — pick the one that fits:**
+> - **No Python?** Open `index.html` in your browser for a live telemetry studio. Zero install.
+> - **Want automated assertions?** Use `scorm_tester.py` from the terminal for headless CI-grade auditing.
+
 ### Mode 1: Zero-Install Browser Studio (No Terminal Required)
 Runs 100% offline directly in Chrome, Edge, or Firefox.
 
@@ -88,8 +92,8 @@ playwright install chromium
 #### 2. Run the Headless Audit
 
 ```bash
-# Test both pass and fail paths (default) — recommended for CI
-python scripts/scorm_tester.py --course ./samples/sample_course
+# Run all three paths in one go — recommended for CI
+python scripts/scorm_tester.py --course ./samples/sample_course --mode all
 
 # Test only the passing path
 python scripts/scorm_tester.py --course ./samples/sample_course --mode pass
@@ -97,11 +101,17 @@ python scripts/scorm_tester.py --course ./samples/sample_course --mode pass
 # Test only the failing path
 python scripts/scorm_tester.py --course ./samples/sample_course --mode fail
 
+# Test the boundary pass — exactly 60% score
+python scripts/scorm_tester.py --course ./samples/sample_course --mode threshold
+
+# Run pass + fail only (no threshold)
+python scripts/scorm_tester.py --course ./samples/sample_course --mode both
+
 # Legacy dumb crawl — no quiz interaction
 python scripts/scorm_tester.py --course ./samples/sample_course --mode crawl
 
 # Watch the browser interact live
-python scripts/scorm_tester.py --course ./samples/sample_course --headed
+python scripts/scorm_tester.py --course ./samples/sample_course --mode all --headed
 ```
 
 #### 3. Audit Output
@@ -173,7 +183,7 @@ The **Slide 6→7 transition deliberately writes a ~5,200-byte `suspend_data` pa
 SCORM-Tracker-QAOps/
 ├── index.html                   # Single-file browser studio — live telemetry + export JSON
 ├── scripts/
-│   ├── scorm_tester.py          # Headless Playwright crawler; --mode pass|fail|both|crawl
+│   ├── scorm_tester.py          # Headless Playwright crawler; --mode pass|fail|threshold|all|both|crawl
 │   └── requirements.txt         # Python dependency: playwright
 ├── samples/
 │   └── sample_course/
@@ -189,13 +199,13 @@ SCORM-Tracker-QAOps/
 * **Zero-CORS Local Server:** `scorm_tester.py` spins up an ephemeral `localhost` thread via Python's `http.server`, bypassing file-protocol cross-origin restrictions that block SCORM API injection.
 * **Pre-Execution API Injection:** The mock `window.API` is injected via Playwright's `context.add_init_script()` *before* the SCO's scripts execute — guaranteeing no missed `LMSInitialize` calls.
 * **Text-Based Selector Navigation:** The crawler targets quiz option `<div>` elements by text content (`.option:has-text()`), matching how Storyline renders MCQ choices without modifying the exported source.
-* **Dual-Path Assertion:** `--mode both` runs pass and fail paths in separate browser contexts and asserts `lesson_status` matches the expected outcome, producing a diff summary with `overall_result: ALL_ASSERTIONS_PASSED`.
+* **Multi-Path Assertion:** `--mode all` runs pass, fail, and threshold paths in sequence and prints a combined summary table asserting `lesson_status` and `score` for each. `--mode both` runs pass + fail only. Both produce `overall_result: ALL_ASSERTIONS_PASSED` when all assertions hold.
 
 ---
 
 ## 👨‍💻 About the Author
 
-**[Sunil Kumar Iyer](https://www.linkedin.com/in/sunil-iyer-b545964/)** is a Senior Instructional Designer, Delivery Manager, and PMO Lead with 10+ years of experience designing enterprise e-learning systems for global organizations. He specialises in rapid prototyping, AI-augmented instructional design workflows, SCORM/xAPI conformance, and automated QA operations for Articulate 360 ecosystems.
+**[Sunil Kumar Iyer](https://www.linkedin.com/in/sunil-iyer-b545964/)** is a Senior Instructional Designer with 10+ years of experience designing enterprise e-learning systems for global organizations. He specialises in rapid prototyping, AI-augmented instructional design workflows, SCORM/xAPI conformance, and automated QA operations for Articulate 360 ecosystems.
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Sunil%20Iyer-0077b5?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/sunil-iyer-b545964/)
 [![GitHub](https://img.shields.io/badge/GitHub-linuxsunil-181717?style=flat-square&logo=github)](https://github.com/linuxsunil)
