@@ -1,0 +1,18 @@
+Set-Content -Path ".gitignore" -Value @"
+# Playwright & test reports
+scorm_audit_report.json
+test-results/
+playwright-report/
+
+# Python cache & environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Editor & OS artifacts
+.vscode/
+Thumbs.db
+.DS_Store
+"@
