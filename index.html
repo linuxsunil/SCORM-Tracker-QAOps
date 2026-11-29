@@ -29,22 +29,23 @@
       overflow: hidden;
     }
 
-    /* Top Navbar */
+    /* ── Top Navbar ── */
     header {
       background: var(--panel);
       border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
+      flex-shrink: 0;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 10px;
       font-weight: 700;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
     }
     .badge {
       font-size: 0.72rem;
@@ -58,11 +59,11 @@
     .actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
     }
     .btn {
-      padding: 8px 16px;
-      font-size: 0.85rem;
+      padding: 7px 14px;
+      font-size: 0.82rem;
       font-weight: 600;
       border-radius: 6px;
       cursor: pointer;
@@ -71,23 +72,41 @@
       color: var(--text);
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
     .btn:hover { background: #f1f5f9; }
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { background: #1d4ed8; }
+    .btn-danger  { background: var(--danger);  color: #fff; border-color: var(--danger); }
+    .btn-danger:hover  { background: #b91c1c; }
+    .btn-export  { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .btn-export:hover  { background: #0d9488; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
     input[type="file"] { display: none; }
 
-    /* Main Split Layout */
+    /* ── Status pill in header ── */
+    #readyPill {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.75rem; font-weight: 600;
+      color: var(--muted); padding: 4px 10px;
+      border: 1px solid var(--border); border-radius: 9999px;
+      background: #f8fafc;
+    }
+    #readyDot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    #readyDot.ready   { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    #readyDot.active  { background: #3b82f6; box-shadow: 0 0 6px #3b82f6; }
+    #readyDot.done    { background: var(--muted); }
+
+    /* ── Main Split Layout ── */
     .workspace {
       display: flex;
       flex: 1;
-      height: calc(100vh - 65px);
       overflow: hidden;
     }
     .viewer-pane {
@@ -98,129 +117,124 @@
       position: relative;
     }
     iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: #ffffff;
+      width: 100%; height: 100%;
+      border: none; background: #fff;
     }
     .empty-state {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: #f8fafc;
-      color: var(--muted);
-      gap: 16px;
-      padding: 24px;
-      text-align: center;
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #f8fafc; color: var(--muted);
+      gap: 16px; padding: 24px; text-align: center;
     }
     .dropzone {
-      border: 2px dashed #cbd5e1;
-      border-radius: 12px;
-      padding: 40px;
-      max-width: 480px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      background: #fff;
+      border: 2px dashed #cbd5e1; border-radius: 12px;
+      padding: 40px; max-width: 500px;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 12px; background: #fff;
     }
+    .dropzone h3 { font-size: 1rem; color: var(--text); }
+    .dropzone p { font-size: 0.84rem; line-height: 1.6; }
 
-    /* Telemetry Sidebar */
+    /* ── Browser-mode notice ── */
+    .notice-bar {
+      background: #fffbeb;
+      border-top: 1px solid #fcd34d;
+      padding: 6px 18px;
+      font-size: 0.75rem;
+      color: #78350f;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .notice-bar.show { display: flex; }
+
+    /* ── Telemetry Sidebar ── */
     .telemetry-pane {
       flex: 1;
-      max-width: 580px;
+      max-width: 560px;
       background: var(--panel);
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
+      min-width: 340px;
     }
     .pane-header {
-      padding: 14px 18px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-shrink: 0;
     }
     .metrics-strip {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      padding: 12px 18px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 10px 16px;
       background: #f8fafc;
       border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
     }
     .metric-card {
-      background: #fff;
-      padding: 10px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
+      background: #fff; padding: 8px 10px;
+      border-radius: 6px; border: 1px solid var(--border);
     }
-    .metric-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-    .metric-value { font-size: 1rem; font-weight: 700; margin-top: 4px; font-family: var(--font-mono); }
+    .metric-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
+    .metric-value { font-size: 0.95rem; font-weight: 700; margin-top: 3px; font-family: var(--font-mono); }
 
-    /* Suspend Data Progress Bar */
+    /* ── Suspend Data Progress Bar ── */
     .suspend-meter {
-      padding: 12px 18px;
+      padding: 10px 16px;
       border-bottom: 1px solid var(--border);
       background: #fff;
+      flex-shrink: 0;
     }
     .meter-label-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.78rem;
-      margin-bottom: 6px;
-      font-weight: 600;
+      display: flex; justify-content: space-between;
+      font-size: 0.75rem; margin-bottom: 5px; font-weight: 600;
     }
     .meter-track {
-      height: 8px;
-      background: #e2e8f0;
-      border-radius: 9999px;
-      overflow: hidden;
+      height: 8px; background: #e2e8f0;
+      border-radius: 9999px; overflow: hidden;
     }
     .meter-fill {
-      height: 100%;
-      width: 0%;
+      height: 100%; width: 0%;
       background: var(--success);
       transition: width 0.2s ease, background-color 0.2s ease;
     }
 
-    /* Event Feed */
+    /* ── Event Feed ── */
     .log-stream {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      flex: 1; overflow-y: auto;
+      padding: 10px 16px;
+      display: flex; flex-direction: column; gap: 6px;
       background: #fcfcfd;
     }
     .log-entry {
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #fff;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      font-family: var(--font-mono); font-size: 0.75rem;
+      padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background: #fff;
+      display: flex; flex-direction: column; gap: 3px;
     }
-    .log-entry.set { border-left: 3px solid var(--primary); }
-    .log-entry.finish { border-left: 3px solid var(--success); }
-    .log-entry.warn { border-left: 3px solid var(--warning); background: #fffbeb; }
-    .log-entry.danger { border-left: 3px solid var(--danger); background: #fef2f2; }
+    .log-entry.set      { border-left: 3px solid var(--primary); }
+    .log-entry.get      { border-left: 3px solid #94a3b8; }
+    .log-entry.commit   { border-left: 3px solid #7c3aed; }
+    .log-entry.finish   { border-left: 3px solid var(--success); }
+    .log-entry.warn     { border-left: 3px solid var(--warning); background: #fffbeb; }
+    .log-entry.danger   { border-left: 3px solid var(--danger);  background: #fef2f2; }
     .log-meta {
-      display: flex;
-      justify-content: space-between;
-      color: var(--muted);
-      font-size: 0.7rem;
+      display: flex; justify-content: space-between;
+      color: var(--muted); font-size: 0.68rem;
     }
-    .log-payload {
-      word-break: break-all;
-      color: var(--text);
+    .log-payload { word-break: break-all; color: var(--text); }
+    .log-payload.overflow { color: var(--danger); font-weight: 700; }
+
+    /* ── Empty feed hint ── */
+    .feed-hint {
+      text-align: center; color: var(--muted);
+      font-size: 0.8rem; padding: 24px 0; font-style: italic;
     }
   </style>
 </head>
@@ -232,203 +246,297 @@
       <span class="badge">SCORM 1.2 Live Sandbox</span>
     </div>
     <div class="actions">
-      <label class="btn btn-primary" for="dirPicker">
-        📁 Load Exported Folder
+      <div id="readyPill">
+        <span id="readyDot"></span>
+        <span id="readyLabel">No course loaded</span>
+      </div>
+      <label class="btn btn-primary" for="dirPicker" title="Select your unzipped Storyline / Rise export folder">
+        📁 Load Folder
       </label>
       <input type="file" id="dirPicker" webkitdirectory directory multiple />
-      <button class="btn" id="clearLogBtn">Clear Feed</button>
+      <button class="btn btn-export" id="exportBtn" disabled title="Download telemetry as JSON">⬇ Export JSON</button>
+      <button class="btn btn-danger"  id="clearLogBtn" title="Clear the event feed and reset counters">✕ Clear</button>
     </div>
   </header>
 
   <div class="workspace">
-    <!-- Storyline Viewer Canvas -->
+
+    <!-- ── Viewer Canvas ── -->
     <div class="viewer-pane">
       <div class="empty-state" id="emptyState">
         <div class="dropzone">
-          <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <svg width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"></path>
           </svg>
-          <h3>Select Unzipped Storyline Package</h3>
-          <p style="font-size: 0.85rem;">Click "Load Exported Folder" above and select your published SCORM output folder containing <code>index_lms.html</code> or <code>story.html</code>.</p>
+          <h3>Select Unzipped SCORM Package</h3>
+          <p>Click <strong>📁 Load Folder</strong> above and select your published SCORM output folder containing <code>index_lms.html</code> or <code>story.html</code>.</p>
+          <p style="margin-top:4px; font-size:0.78rem; color:#94a3b8;">ℹ️ Self-contained single-file SCOs load fully. Multi-file packages (story_content/, audio/) load visually but linked assets may not resolve — this is a browser security constraint, not a tool bug.</p>
         </div>
       </div>
-      <iframe id="scormFrame" style="display: none;"></iframe>
+      <iframe id="scormFrame" style="display:none;"></iframe>
+      <div class="notice-bar" id="noticeBar">
+        ⚠️ <strong>Multi-file package detected.</strong> Only <code id="noticeName"></code> was loaded into the sandbox iframe. Linked assets (audio, video, fonts) may 404 — expected browser security behaviour. Use <code>scorm_tester.py</code> for full multi-file audits.
+      </div>
     </div>
 
-    <!-- Live Telemetry Sidepanel -->
+    <!-- ── Telemetry Sidebar ── -->
     <div class="telemetry-pane">
+
       <div class="pane-header">
-        <span style="font-weight: 700; font-size: 0.9rem;">LMS Interceptor State</span>
-        <span id="sessionStatus" style="font-size: 0.8rem; font-weight: 600; color: var(--muted);">Waiting for Init...</span>
+        <span style="font-weight:700; font-size:0.88rem;">LMS Interceptor — Live Telemetry</span>
+        <span id="sessionStatus" style="font-size:0.78rem; font-weight:600; color:var(--muted);">Waiting for Init…</span>
       </div>
 
+      <!-- 4-metric strip (added Lesson Location) -->
       <div class="metrics-strip">
         <div class="metric-card">
           <div class="metric-label">Lesson Status</div>
-          <div class="metric-value" id="valStatus" style="color: var(--warning);">not attempted</div>
+          <div class="metric-value" id="valStatus" style="color:var(--warning);">not attempted</div>
         </div>
         <div class="metric-card">
           <div class="metric-label">Raw Score</div>
           <div class="metric-value" id="valScore">--</div>
         </div>
         <div class="metric-card">
-          <div class="metric-label">Total Calls</div>
+          <div class="metric-label">Location</div>
+          <div class="metric-value" id="valLocation">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">API Calls</div>
           <div class="metric-value" id="valCalls">0</div>
         </div>
       </div>
 
-      <!-- SCORM 1.2 Suspend Data Gauge (4096 Limit) -->
+      <!-- Suspend Data Gauge -->
       <div class="suspend-meter">
         <div class="meter-label-row">
-          <span>cmi.suspend_data Payload</span>
-          <span id="suspendStat">0 / 4096 bytes (0%)</span>
+          <span>cmi.suspend_data payload</span>
+          <span id="suspendStat" style="font-family:var(--font-mono);">0 / 4096 bytes (0%)</span>
         </div>
         <div class="meter-track">
           <div class="meter-fill" id="suspendFill"></div>
         </div>
       </div>
 
+      <!-- Event Feed -->
       <div class="log-stream" id="logStream">
-        <!-- Telemetry items will append here -->
+        <div class="feed-hint" id="feedHint">Load a SCORM package to begin intercepting API calls…</div>
       </div>
+
     </div>
   </div>
 
   <script>
-    // State Store
+    // ── State ────────────────────────────────────────────────
     const scormData = {
-      "cmi.core.lesson_status": "not attempted",
-      "cmi.core.student_id": "QA_AUDITOR_001",
-      "cmi.core.student_name": "Auditor, QA",
-      "cmi.core.score.raw": "",
-      "cmi.suspend_data": "",
+      "cmi.core.lesson_status":   "not attempted",
+      "cmi.core.student_id":      "QA_AUDITOR_001",
+      "cmi.core.student_name":    "Auditor, QA",
+      "cmi.core.score.raw":       "",
+      "cmi.suspend_data":         "",
       "cmi.core.lesson_location": ""
     };
 
     let totalCalls = 0;
+    let sessionLog = [];   // for JSON export
     const logStream = document.getElementById("logStream");
 
-    function pushLog(action, param, val, type = "set") {
+    // ── Log renderer ─────────────────────────────────────────
+    function pushLog(action, param, val, type="set") {
       totalCalls++;
       document.getElementById("valCalls").innerText = totalCalls;
 
+      // remove empty-feed hint
+      const hint = document.getElementById("feedHint");
+      if (hint) hint.remove();
+
+      const now  = new Date();
+      const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+                    .map(n => String(n).padStart(2,"0")).join(":")
+                   + "." + String(now.getMilliseconds()).padStart(3,"0");
+
       const entry = document.createElement("div");
       entry.className = `log-entry ${type}`;
-      
-      const now = new Date();
-      const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}.${now.getMilliseconds().toString().padStart(3, '0')}`;
-
+      const valStr = (val !== undefined && val !== "") ? String(val) : "";
+      const isLong = valStr.length > 120;
       entry.innerHTML = `
         <div class="log-meta">
           <strong>${action}</strong>
-          <span>${timeStr}</span>
+          <span>${time}</span>
         </div>
-        <div class="log-payload"><code>${param}</code> ${val !== undefined ? `➜ <strong>${val}</strong>` : ''}</div>
-      `;
-
+        <div class="log-payload${type==="danger"?" overflow":""}">${
+          param ? `<code>${param}</code> ` : ""
+        }${
+          valStr ? `➜ <strong>${isLong ? valStr.slice(0,120)+"…" : valStr}</strong>` : ""
+        }</div>`;
       logStream.insertBefore(entry, logStream.firstChild);
+
+      sessionLog.push({ time, action, param, val: valStr });
     }
 
+    // ── Suspend meter ─────────────────────────────────────────
     function updateSuspendMeter(val) {
       const bytes = (val || "").length;
-      const pct = Math.min(100, Math.round((bytes / 4096) * 100));
-      const fill = document.getElementById("suspendFill");
-      const stat = document.getElementById("suspendStat");
-
-      stat.innerText = `${bytes} / 4096 bytes (${pct}%)`;
-      fill.style.width = `${pct}%`;
-
+      const pct   = Math.min(100, Math.round((bytes / 4096) * 100));
+      const fill  = document.getElementById("suspendFill");
+      const stat  = document.getElementById("suspendStat");
+      stat.innerText = `${bytes.toLocaleString()} / 4,096 bytes (${pct}%)`;
+      fill.style.width = pct + "%";
       if (bytes > 4096) {
         fill.style.backgroundColor = "var(--danger)";
         stat.style.color = "var(--danger)";
-        pushLog("OVERFLOW_WARNING", "cmi.suspend_data", `Exceeded SCORM 1.2 threshold by ${bytes - 4096} characters!`, "danger");
+        pushLog("⚠ OVERFLOW", "cmi.suspend_data",
+          `Exceeded SCORM 1.2 limit by ${bytes - 4096} chars (${bytes} written)`, "danger");
       } else if (bytes > 3500) {
         fill.style.backgroundColor = "var(--warning)";
         stat.style.color = "var(--warning)";
       } else {
         fill.style.backgroundColor = "var(--success)";
-        stat.style.color = "var(--text)";
+        stat.style.color = "inherit";
       }
     }
 
-    // Injected Global SCORM 1.2 API
+    // ── Update status pill ────────────────────────────────────
+    function setReady(state, label) {
+      const dot = document.getElementById("readyDot");
+      dot.className = state;
+      document.getElementById("readyLabel").innerText = label;
+    }
+
+    // ── Injected SCORM 1.2 API ────────────────────────────────
     window.API = {
-      LMSInitialize: function() {
+      LMSInitialize: function(p) {
         scormData["cmi.core.lesson_status"] = "incomplete";
         document.getElementById("valStatus").innerText = "incomplete";
+        document.getElementById("valStatus").style.color = "var(--warning)";
         document.getElementById("sessionStatus").innerText = "● Session Active";
         document.getElementById("sessionStatus").style.color = "var(--success)";
-        pushLog("LMSInitialize", "", "Session Started", "set");
+        setReady("active", "Session active");
+        pushLog("LMSInitialize", "", "Session started", "set");
         return "true";
       },
       LMSGetValue: function(param) {
         const val = scormData[param] || "";
-        pushLog("LMSGetValue", param, val, "set");
+        pushLog("LMSGetValue", param, val || "(empty)", "get");
         return val;
       },
       LMSSetValue: function(param, val) {
         scormData[param] = String(val);
-
         if (param === "cmi.core.lesson_status") {
           const el = document.getElementById("valStatus");
           el.innerText = val;
-          el.style.color = (val === "passed" || val === "completed") ? "var(--success)" : "var(--warning)";
+          el.style.color = (val === "passed" || val === "completed")
+            ? "var(--success)" : "var(--warning)";
         }
-
         if (param === "cmi.core.score.raw") {
           document.getElementById("valScore").innerText = val;
         }
-
+        if (param === "cmi.core.lesson_location") {
+          document.getElementById("valLocation").innerText = val;
+        }
         if (param === "cmi.suspend_data") {
           updateSuspendMeter(String(val));
         }
-
         pushLog("LMSSetValue", param, val, "set");
         return "true";
       },
-      LMSCommit: function() {
-        pushLog("LMSCommit", "", "Data persisted", "set");
+      LMSCommit: function(p) {
+        pushLog("LMSCommit", "", "Data persisted to LMS", "commit");
         return "true";
       },
-      LMSFinish: function() {
+      LMSFinish: function(p) {
         document.getElementById("sessionStatus").innerText = "■ Session Finished";
         document.getElementById("sessionStatus").style.color = "var(--muted)";
-        pushLog("LMSFinish", "", "LMS session closed successfully", "finish");
+        setReady("done", "Session finished");
+        document.getElementById("exportBtn").disabled = false;
+        pushLog("LMSFinish", "", "LMS session closed", "finish");
         return "true";
       },
-      LMSGetLastError: function() { return "0"; },
-      LMSGetErrorString: function() { return "No error"; },
-      LMSGetDiagnostic: function() { return "No error"; }
+      LMSGetLastError:   function()   { return "0"; },
+      LMSGetErrorString: function(c)  { return "No error"; },
+      LMSGetDiagnostic:  function(c)  { return "No error"; }
     };
 
-    // Client-side Package Loader
+    // ── File picker ───────────────────────────────────────────
     document.getElementById("dirPicker").addEventListener("change", function(e) {
       const files = Array.from(e.target.files);
       if (!files.length) return;
 
-      // Locate standard Storyline launcher
-      const entryFile = files.find(f => f.name === "index_lms.html" || f.name === "story.html" || f.name === "index.html");
+      const entryFile = files.find(f =>
+        f.name === "index_lms.html" || f.name === "story.html" || f.name === "index.html"
+      );
       if (!entryFile) {
-        alert("Could not locate index_lms.html or story.html in the selected folder.");
+        alert("Could not locate index_lms.html, story.html, or index.html in the selected folder.");
         return;
       }
 
-      // Hide empty state, load iframe
+      // Show notice if multi-file package
+      const isMultiFile = files.length > 1;
+      const noticeBar   = document.getElementById("noticeBar");
+      if (isMultiFile) {
+        document.getElementById("noticeName").textContent = entryFile.name;
+        noticeBar.classList.add("show");
+      } else {
+        noticeBar.classList.remove("show");
+      }
+
+      // Reset state
+      totalCalls = 0;
+      sessionLog = [];
+      Object.assign(scormData, {
+        "cmi.core.lesson_status":   "not attempted",
+        "cmi.core.score.raw":       "",
+        "cmi.suspend_data":         "",
+        "cmi.core.lesson_location": ""
+      });
+      document.getElementById("valCalls").innerText    = "0";
+      document.getElementById("valScore").innerText    = "--";
+      document.getElementById("valLocation").innerText = "--";
+      document.getElementById("valStatus").innerText   = "not attempted";
+      document.getElementById("valStatus").style.color = "var(--warning)";
+      document.getElementById("suspendFill").style.width = "0%";
+      document.getElementById("suspendStat").innerText = "0 / 4,096 bytes (0%)";
+      document.getElementById("suspendStat").style.color = "inherit";
+      document.getElementById("sessionStatus").innerText = "Waiting for Init…";
+      document.getElementById("sessionStatus").style.color = "var(--muted)";
+      document.getElementById("exportBtn").disabled = true;
+      logStream.innerHTML = '<div class="feed-hint" id="feedHint">Package loaded — interact with the course to see API calls…</div>';
+
+      // Load entry file
       document.getElementById("emptyState").style.display = "none";
       const iframe = document.getElementById("scormFrame");
       iframe.style.display = "block";
+      setReady("ready", entryFile.name + " loaded");
 
-      // Read selected entry point as a local Object URL
       const reader = new FileReader();
-      reader.onload = function(evt) {
-        iframe.src = URL.createObjectURL(new Blob([evt.target.result], { type: "text/html" }));
+      reader.onload = evt => {
+        iframe.src = URL.createObjectURL(
+          new Blob([evt.target.result], { type: "text/html" })
+        );
       };
       reader.readAsText(entryFile);
     });
 
+    // ── Export JSON ───────────────────────────────────────────
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const payload = {
+        exported_at: new Date().toISOString(),
+        final_store: { ...scormData },
+        total_calls: totalCalls,
+        event_log: sessionLog
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a    = document.createElement("a");
+      a.href     = URL.createObjectURL(blob);
+      a.download = "scorm_telemetry_" + Date.now() + ".json";
+      a.click();
+    });
+
+    // ── Clear feed ────────────────────────────────────────────
     document.getElementById("clearLogBtn").addEventListener("click", () => {
-      logStream.innerHTML = "";
+      logStream.innerHTML = '<div class="feed-hint" id="feedHint">Feed cleared — interact with the course to see API calls…</div>';
       totalCalls = 0;
+      sessionLog = [];
       document.getElementById("valCalls").innerText = "0";
     });
   </script>
