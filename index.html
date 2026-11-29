@@ -510,9 +510,24 @@
 
       const reader = new FileReader();
       reader.onload = evt => {
-        iframe.src = URL.createObjectURL(
-          new Blob([evt.target.result], { type: "text/html" })
-        );
+        const blob = new Blob([evt.target.result], { type: "text/html" });
+        iframe.src = URL.createObjectURL(blob);
+
+        // Inject window.API into the iframe's own window once it loads.
+        // This is necessary because index_lms.html's findAPI() traverses
+        // window.parent — but blob: iframes are cross-origin, so the parent
+        // traversal fails. Setting API directly on contentWindow ensures
+        // the course finds it on window itself (depth 0).
+        iframe.onload = () => {
+          try {
+            iframe.contentWindow.API = window.API;
+          } catch(e) {
+            // Cross-origin fallback: postMessage bridge not needed for
+            // same-origin blob URLs — if this throws, the blob origin
+            // changed unexpectedly.
+            console.warn("API injection failed:", e);
+          }
+        };
       };
       reader.readAsText(entryFile);
     });
